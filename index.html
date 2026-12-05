@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f4d44">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Agenda SIME">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Cierre de agenda SIME</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%231f4d44'/><rect x='24' y='30' width='52' height='44' rx='6' fill='none' stroke='white' stroke-width='7'/><path d='M24 44h52M38 24v12M62 24v12' stroke='white' stroke-width='7' stroke-linecap='round'/></svg>">
+<style>
+  :root{
+    --bg:#f6f6f4; --card:#ffffff; --field:#ffffff; --ink:#1c1f1e; --ink-soft:#5d6462;
+    --line:#e3e3df; --accent:#1f4d44; --accent-ink:#ffffff; --accent-soft:#eaf1ef;
+    --wa:#1f7a4d; --warn:#8a5a00; --warn-soft:#fbf3df; --danger:#9b2c2c; --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#121514; --card:#1b1f1e; --field:#141716; --ink:#ecefed; --ink-soft:#9aa3a0;
+      --line:#2c3230; --accent:#7fc4b3; --accent-ink:#0f1a17; --accent-soft:#22302c;
+      --wa:#2a9461; --warn:#e3bb62; --warn-soft:#2e2713; --danger:#f08a8a;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;
+    font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:720px;margin:0 auto;padding:32px 20px calc(64px + env(safe-area-inset-bottom))}
+  header{margin-bottom:24px}
+  h1{font-size:23px;font-weight:600;letter-spacing:-0.01em;margin:0 0 6px}
+  .sub{color:var(--ink-soft);font-size:14px;margin:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+  .step{display:flex;align-items:center;gap:9px;font-size:11px;font-weight:600;letter-spacing:0.09em;text-transform:uppercase;color:var(--ink-soft);margin:0 0 14px}
+  .step i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:600}
+  label.fld{display:block;font-size:13px;color:var(--ink-soft);margin:0 0 6px}
+  input[type=date],input[type=text],input[type=password],textarea{
+    width:100%;font:inherit;color:var(--ink);background:var(--field);
+    border:1px solid var(--line);border-radius:10px;padding:10px 12px;color-scheme:light dark;
+  }
+  input:focus,textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+  textarea{min-height:208px;resize:vertical;line-height:1.55;font-size:15px}
+  textarea.mono{min-height:230px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.6}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row>div{flex:1 1 180px}
+  .toggle{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px;color:var(--ink-soft);cursor:pointer}
+  .toggle input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:16px}
+  .seg button{font:inherit;font-size:14px;padding:8px 16px;border:none;background:var(--field);color:var(--ink-soft);cursor:pointer}
+  .seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:500}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1px solid var(--line);background:var(--field);border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+  .chip:hover{border-color:var(--accent)}
+  .chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .quick{margin-bottom:14px}
+  .agenda{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--field)}
+  .agenda .top{display:flex;align-items:flex-start;gap:11px;padding:11px 12px}
+  .agenda label{display:flex;align-items:flex-start;gap:11px;flex:1;cursor:pointer;min-width:0}
+  .agenda input[type=checkbox]{margin-top:3px;width:17px;height:17px;accent-color:var(--accent);cursor:pointer;flex:none}
+  .agenda .ttl{font-weight:600;font-size:15px}
+  .agenda .meta{display:block;font-size:13.5px;color:var(--ink-soft);margin-top:1px}
+  .tag{font-size:12px;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:1px 6px;margin-left:6px;white-space:nowrap}
+  .tag.warn{color:var(--warn);background:var(--warn-soft)}
+  .mini{font:inherit;font-size:13px;border:none;background:none;color:var(--accent);cursor:pointer;padding:2px 4px;flex:none}
+  .mini:hover{text-decoration:underline}
+  .mini.danger{color:var(--ink-soft)}
+  .parcial{padding:0 12px 12px 40px}
+  .parcial input{font-size:14.5px;padding:8px 10px}
+  .empty{color:var(--ink-soft);font-size:14px;padding:6px 0;margin:0}
+  .sede-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px}
+  .sede-h h2{font-size:17px;font-weight:600;margin:0}
+  .sede-h span{font-size:13px;color:var(--ink-soft)}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid transparent;cursor:pointer;font:inherit;font-size:14px;font-weight:500;border-radius:9px;padding:9px 14px;text-decoration:none}
+  .btn-wa{background:var(--wa);color:#fff}
+  .btn-wa:hover{filter:brightness(1.08)}
+  .btn-wa2{background:transparent;border-color:var(--wa);color:var(--wa)}
+  .btn-wa2:hover{background:var(--accent-soft)}
+  .btn-ghost{background:var(--field);border-color:var(--line);color:var(--ink)}
+  .btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+  .btn-solid{background:var(--accent);color:var(--accent-ink)}
+  .btn-solid:hover{filter:brightness(1.1)}
+  .btn-sm{padding:6px 11px;font-size:13px}
+  .wa-ico{width:15px;height:15px;fill:currentColor;flex:none}
+  .seg-item{padding:12px 0;border-bottom:1px solid var(--line)}
+  .seg-item:first-of-type{padding-top:0}
+  .seg-item:last-child{border-bottom:none;padding-bottom:0}
+  .seg-item .t{font-weight:600;font-size:15px}
+  .seg-item .m{font-size:13.5px;color:var(--ink-soft)}
+  .seg-item .btns{margin-top:8px}
+  details{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
+  summary{cursor:pointer;font-size:14px;color:var(--ink-soft);font-weight:500}
+  .dir{margin-top:14px}
+  .dir h3{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-soft);margin:16px 0 6px;font-weight:600}
+  .dir ul{list-style:none;margin:0;padding:0}
+  .dir li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+  .dir li:last-child{border-bottom:none}
+  .dir a{color:var(--accent);text-decoration:none}
+  .note{font-size:13px;color:var(--ink-soft);margin:10px 0 0;line-height:1.5}
+  .setup h2{font-size:18px;margin:0 0 6px;font-weight:600}
+  .setup p.lead{font-size:14px;color:var(--ink-soft);margin:0 0 14px}
+  .hint{font-size:12.5px;color:var(--ink-soft);margin:8px 0 0}
+  .err{font-size:13.5px;color:var(--danger);margin:10px 0 0;display:none}
+  .toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(12px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:9}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  @media (max-width:520px){
+    .wrap{padding:22px 14px calc(56px + env(safe-area-inset-bottom))}
+    h1{font-size:21px}
+    .card{padding:16px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Cierre de agenda SIME</h1>
+    <p class="sub">Elige la fecha, marca las agendas y envía el aviso al coordinador de cada sede.</p>
+  </header>
+
+  <!-- Editor de contactos / horarios -->
+  <section class="card setup" id="setup" style="display:none">
+    <h2 id="setupT"></h2>
+    <p class="lead" id="setupL"></p>
+    <textarea id="raw" class="mono" spellcheck="false"></textarea>
+    <input type="password" id="clave" placeholder="Clave" autocomplete="off" autocapitalize="off" spellcheck="false" style="display:none">
+    <p class="hint" id="setupH"></p>
+    <p class="err" id="err"></p>
+    <div class="btns">
+      <button class="btn btn-solid" id="guardar">Guardar</button>
+      <button class="btn btn-ghost" id="cancelar">Cancelar</button>
+      <button class="btn btn-ghost" id="restaurar" style="display:none">Restaurar horario original</button>
+      <button class="btn btn-ghost" id="aMano" style="display:none">Pegar el listado a mano</button>
+    </div>
+  </section>
+
+  <div id="app" style="display:none">
+
+    <section class="card" id="seguimiento" style="display:none">
+      <p class="step"><i>!</i> Pendientes de confirmación</p>
+      <div id="pendientes"></div>
+    </section>
+
+    <section class="card">
+      <p class="step"><i>1</i> Fecha</p>
+      <div class="seg" role="group" aria-label="Tipo de aviso">
+        <button type="button" id="mCerrar" aria-pressed="true">Cerrar agenda</button>
+        <button type="button" id="mAbrir" aria-pressed="false">Reabrir agenda</button>
+      </div>
+      <div class="chips quick" id="rapidas"></div>
+      <div class="row">
+        <div>
+          <label class="fld" for="d1">Desde</label>
+          <input type="date" id="d1">
+        </div>
+        <div id="d2wrap" style="display:none">
+          <label class="fld" for="d2">Hasta</label>
+          <input type="date" id="d2">
+        </div>
+      </div>
+      <label class="toggle"><input type="checkbox" id="rango"> Varios días (viaje, congreso, vacaciones)</label>
+    </section>
+
+    <section class="card">
+      <p class="step"><i>2</i> <span id="t2">Agendas a cerrar</span></p>
+      <div id="agendas"></div>
+    </section>
+
+    <section class="card" id="cardMotivo">
+      <p class="step"><i>3</i> Motivo</p>
+      <div class="chips" id="motivos"></div>
+      <div style="margin-top:12px">
+        <label class="fld" for="detalle">Detalle (opcional)</label>
+        <input type="text" id="detalle" placeholder="Ej.: cirugía programada en Hospital de los Valles">
+      </div>
+    </section>
+
+    <div id="salida"></div>
+
+    <details>
+      <summary>Contactos por sede</summary>
+      <div class="dir" id="directorio"></div>
+      <div class="btns">
+        <button class="btn btn-ghost btn-sm" id="editarC">Editar contactos</button>
+        <button class="btn btn-ghost btn-sm" id="exportar">Copiar listado</button>
+      </div>
+      <p class="note">Los contactos se guardan solo en este navegador. Para usarlos en otro dispositivo, copia el listado y pégalo allí.</p>
+    </details>
+
+    <details>
+      <summary>Mis horarios</summary>
+      <div class="dir" id="verHorarios"></div>
+      <div class="btns">
+        <button class="btn btn-ghost btn-sm" id="editarH">Editar horarios</button>
+      </div>
+    </details>
+
+    <details>
+      <summary>Historial de avisos confirmados</summary>
+      <div id="historial" style="margin-top:12px"></div>
+    </details>
+
+    <details>
+      <summary>Cómo funciona</summary>
+      <p class="note">El botón de cada coordinador <strong>abre WhatsApp con el mensaje ya escrito</strong>: lo revisas y lo envías tú. Nada se manda solo.</p>
+      <p class="note">Al abrir un aviso queda anotado arriba como pendiente. Cuando el coordinador te confirme, márcalo como confirmado; si no responde, «Recordar» le abre un mensaje de seguimiento.</p>
+      <p class="note">Modalidad vigente desde el 1 de diciembre de 2026: el cierre de agenda se gestiona con el gerente de sede o coordinador.</p>
+    </details>
+
+  </div>
+</div>
+<div class="toast" id="toast">Copiado</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* Contactos precargados: vacío en la versión pública. */
+  var CONTACTOS_INICIALES = "";
+  /* Contactos cifrados (AES-GCM, clave derivada con PBKDF2): solo se leen con la clave. */
+  var CONTACTOS_CIFRADOS = {"it": 600000, "salt": "HT4dkhePpIeukD9p2IYSFA==", "iv": "r7hPWJ3FtM1FYfLN", "ct": "Kp9fVzq+rCN9qr+RWyQrRwnuC8B3DBa43WNQQ7drCZ0158mYV3dNrkfOczBBjvKm3IKyYgHrOs46GxdkeK+mB5F9zyA35sWDfQDsDTqinIswvbfjNBul7r3PBtHXTivupB1He70IWNOMuUBhaRI92LU40QIezJ/2lxj8+yWX2+o/g9EcOO8p1qAjj54gT/q3GyW2uvlCvu0/v17osecSATsWJQ6tsNwTN3O1pSc+4W2Hbo8lXd2WIDXfZe4079KYYXYRKp8Lj7iZpydRbqH4fDZwZKhwLPSCGTSwmjcR8/xuPi97I/MEo1uwQC7O2A73olCyiaiZMq1VQz6Ue51+9Gg5sNsQZczcyTPHqwBDKM5Lvf5Ds3KLnjkHbbc38MsTDrKjUTLoNh/gzmN3n76zI8H+VUmZkeVb+Se9h536pCKtO4WzXuZbPGaLk0I19LPuKgiMBr+ubMd9hzACvQ=="};
+
+  var K_CONT = "sime_contactos_v1", K_HOR = "sime_horarios_v1", K_HIST = "sime_historial_v1", K_PREF = "sime_preferido_v1";
+
+  var HORARIO_ORIGINAL = [
+    "Lunes: Cumbayá 08h00–10h00 | Portal desde las 15h00",
+    "Martes: San Gabriel 16h00–19h30",
+    "Miércoles: CCI 08h00–10h00 | Cumbayá 10h30–12h30",
+    "Jueves: Cumbayá 15h00–17h00",
+    "Viernes: Cumbayá 09h00–12h40",
+    "Sábado: Cumbayá 08h00–10h00 (opcional)"
+  ].join("\n");
+
+  var DIAS = ["domingo","lunes","martes","miercoles","jueves","viernes","sabado"];
+  var DIAS_BONITOS = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+  var MOTIVOS = ["Cirugía programada","Congreso / académico","Viaje","Vacaciones","Motivo personal","Imprevisto"];
+  var COMPUESTOS = ["ana","maria","jose","juan","luis","rosa","carmen"];
+
+  var SEDES = {}, AGENDAS = {}, horarioTxt = HORARIO_ORIGINAL;
+  var hist = [], preferido = {};
+  var modo = "cerrar", motivoSel = "", editado = {}, parcial = {}, manual = {}, editor = "";
+
+  var $ = function(id){ return document.getElementById(id); };
+  function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt !== undefined) e.textContent = txt; return e; }
+  function norm(s){ return String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").trim(); }
+
+  /* ---------- almacenamiento ---------- */
+  function leer(k){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; }catch(e){ return null; } }
+  function escribir(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
+
+  /* ---------- contactos ---------- */
+  function normalizarTel(t){
+    var s = String(t).replace(/[^\d]/g, "");
+    if(s.indexOf("593") === 0) return s;
+    if(s.indexOf("0") === 0) return "593" + s.slice(1);
+    if(s.length === 9) return "593" + s;
+    return s;
+  }
+  function telBonito(t){
+    var s = String(t);
+    if(s.indexOf("593") === 0 && s.length === 12){ var r = s.slice(3); return "+593 " + r.slice(0,2) + " " + r.slice(2,5) + " " + r.slice(5); }
+    return "+" + s;
+  }
+  function saludoDe(nombre){
+    var p = nombre.trim().split(/\s+/);
+    if(p.length >= 3 && COMPUESTOS.indexOf(norm(p[0])) !== -1) return p[0] + " " + p[1];
+    return p[0];
+  }
+  function parsearContactos(txt){
+    var sedes = {}, actual = null, total = 0;
+    txt.split(/\r?\n/).forEach(function(linea){
+      var l = linea.trim();
+      if(!l) return;
+      if(l.charAt(0) === "#"){
+        actual = l.replace(/^#+\s*/, "").replace(/^SIME\s+/i, "").trim();
+        if(actual && !sedes[actual]) sedes[actual] = [];
+        return;
+      }
+      if(!actual) return;
+      var p = l.split(",").map(function(x){ return x.trim(); });
+      if(p.length < 2) return;
+      var tel = normalizarTel(p[1]);
+      if(!p[0] || tel.length < 10) return;
+      sedes[actual].push({ n:p[0], t:tel, s:(p[2] || saludoDe(p[0])) });
+      total++;
+    });
+    return { sedes:sedes, total:total };
+  }
+  function serializarContactos(){
+    var out = [];
+    Object.keys(SEDES).forEach(function(sede){
+      out.push("# " + sede);
+      SEDES[sede].forEach(function(c){
+        out.push(c.n + ", 0" + c.t.slice(3) + (c.s !== saludoDe(c.n) ? ", " + c.s : ""));
+      });
+      out.push("");
+    });
+    return out.join("\n").trim();
+  }
+  function contactosDe(sede){
+    var k = Object.keys(SEDES).filter(function(x){ return norm(x) === norm(sede); })[0];
+    var lista = k ? SEDES[k].slice() : [];
+    var pref = preferido[norm(sede)];
+    if(pref){
+      lista.sort(function(a,b){ return (b.t === pref) - (a.t === pref); });
+    }
+    return lista;
+  }
+
+  /* ---------- horarios ---------- */
+  function parsearHorarios(txt){
+    var ag = {0:[],1:[],2:[],3:[],4:[],5:[],6:[]}, total = 0;
+    txt.split(/\r?\n/).forEach(function(linea){
+      var m = linea.match(/^\s*([^:]+):\s*(.+)$/);
+      if(!m) return;
+      var d = DIAS.indexOf(norm(m[1]));
+      if(d === -1) return;
+      m[2].split("|").forEach(function(b){
+        var t = b.trim(), opc = false;
+        if(/\(opcional\)\s*$/i.test(t)){ opc = true; t = t.replace(/\(opcional\)\s*$/i, "").trim(); }
+        var mm = t.match(/^(.+?)\s+((?:desde|de|a partir|\d).*)$/i);
+        if(!mm) return;
+        ag[d].push({ sede:mm[1].replace(/^SIME\s+/i,"").trim(), horario:mm[2].trim(), opcional:opc });
+        total++;
+      });
+    });
+    return { agendas:ag, total:total };
+  }
+
+  /* ---------- fechas ---------- */
+  function iso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+  function hoy0(){ var n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
+  function parse(s){
+    if(!s) return null;
+    var p = s.split("-");
+    if(p.length !== 3) return null;
+    var d = new Date(+p[0], +p[1]-1, +p[2]);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function diasDesdeHoy(d){ return Math.round((d.getTime() - hoy0().getTime()) / 864e5); }
+  function fmtLargo(d){
+    try{ return d.toLocaleDateString("es-EC",{weekday:"long",day:"numeric",month:"long"}).replace(/^(\S+),\s*/, "$1 "); }
+    catch(e){ return d.toLocaleDateString(); }
+  }
+  function fmtCorto(d){
+    try{ return d.toLocaleDateString("es-EC",{weekday:"short",day:"numeric"}).replace(/[.,]/g,"").replace(/\s+/g," "); }
+    catch(e){ return d.toLocaleDateString(); }
+  }
+  function fmtMomento(ts){
+    var d = new Date(ts);
+    try{ return d.toLocaleDateString("es-EC",{weekday:"short",day:"numeric",month:"short"}).replace(/[.,]/g,"") + ", " + d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"}); }
+    catch(e){ return d.toLocaleString(); }
+  }
+  function saludo(){
+    var h = new Date().getHours();
+    return h < 12 ? "Buenos días" : (h < 19 ? "Buenas tardes" : "Buenas noches");
+  }
+
+  function listaFechas(){
+    var a = parse($("d1").value);
+    if(!a) return [];
+    if(!$("rango").checked) return [a];
+    var b = parse($("d2").value);
+    if(!b || b < a) return [a];
+    var out = [], cur = new Date(a.getTime()), tope = 0;
+    while(cur <= b && tope < 120){ out.push(new Date(cur.getTime())); cur.setDate(cur.getDate()+1); tope++; }
+    return out;
+  }
+  function slots(){
+    var out = [];
+    listaFechas().forEach(function(d){
+      (AGENDAS[d.getDay()]||[]).forEach(function(a){
+        var k = iso(d) + "|" + a.sede + "|" + a.horario;
+        out.push({ k:k, fecha:d, sede:a.sede, horario:a.horario, opcional:a.opcional,
+                   on:(editado[k] === undefined ? !a.opcional : editado[k]),
+                   real:(parcial[k] !== undefined && parcial[k].trim() ? parcial[k].trim() : a.horario) });
+      });
+    });
+    return out;
+  }
+
+  /* ---------- pintar: fecha rápida ---------- */
+  function pintarRapidas(){
+    var c = $("rapidas"); c.innerHTML = "";
+    var d = hoy0(), n = 0;
+    for(var i = 0; i < 14 && n < 6; i++){
+      var tiene = (AGENDAS[d.getDay()]||[]).some(function(a){ return !a.opcional; });
+      if(tiene){
+        (function(fecha, idx){
+          var b = el("button", "chip", idx === 0 ? "Hoy" : (idx === 1 ? "Mañana" : fmtCorto(fecha)));
+          b.type = "button";
+          b.setAttribute("aria-pressed", (!$("rango").checked && $("d1").value === iso(fecha)) ? "true" : "false");
+          b.addEventListener("click", function(){
+            $("rango").checked = false; $("d2wrap").style.display = "none";
+            $("d1").value = iso(fecha);
+            reiniciar();
+          });
+          c.appendChild(b);
+        })(new Date(d.getTime()), i);
+        n++;
+      }
+      d.setDate(d.getDate()+1);
+    }
+  }
+
+  /* ---------- pintar: agendas ---------- */
+  function pintarAgendas(){
+    var cont = $("agendas"), s = slots();
+    cont.innerHTML = "";
+    if(!s.length){ cont.appendChild(el("p", "empty", "No tienes agenda de SIME en esa fecha.")); return; }
+    s.forEach(function(x){
+      var box = el("div", "agenda"), top = el("div", "top"), lab = el("label");
+      var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = x.on;
+      var txt = el("span");
+      txt.appendChild(el("span", "ttl", "SIME " + x.sede));
+      if(x.opcional) txt.appendChild(el("span", "tag", "no todas las semanas"));
+      var dd = diasDesdeHoy(x.fecha);
+      if(dd < 0) txt.appendChild(el("span", "tag warn", "fecha pasada"));
+      txt.appendChild(el("span", "meta", fmtLargo(x.fecha) + " · " + x.horario));
+      lab.appendChild(cb); lab.appendChild(txt);
+      top.appendChild(lab);
+
+      var bp = el("button", "mini", "Parcial"); bp.type = "button";
+      top.appendChild(bp);
+      box.appendChild(top);
+
+      var pw = el("div", "parcial"), pi = document.createElement("input");
+      pi.type = "text"; pi.placeholder = "Tramo a " + (modo === "cerrar" ? "cerrar" : "reabrir") + ", ej.: 09h00–10h00";
+      pi.value = parcial[x.k] !== undefined ? parcial[x.k] : "";
+      pw.appendChild(pi);
+      pw.style.display = parcial[x.k] !== undefined ? "" : "none";
+      box.appendChild(pw);
+
+      cb.addEventListener("change", function(){ editado[x.k] = cb.checked; pintarSalida(); });
+      bp.addEventListener("click", function(){
+        if(pw.style.display === "none"){ pw.style.display = ""; parcial[x.k] = pi.value; pi.focus(); }
+        else { pw.style.display = "none"; delete parcial[x.k]; pi.value = ""; pintarSalida(); }
+      });
+      pi.addEventListener("input", function(){ parcial[x.k] = pi.value; pintarSalida(); });
+      cont.appendChild(box);
+    });
+  }
+
+  /* ---------- mensajes ---------- */
+  function seleccion(){
+    var map = {};
+    slots().forEach(function(x){ if(x.on){ (map[x.sede] = map[x.sede] || []).push(x); } });
+    return map;
+  }
+  function lineasDe(items){
+    return items.map(function(x){
+      var l = fmtLargo(x.fecha) + " — " + x.real;
+      if(x.real !== x.horario) l += " (parcial; el bloque completo es " + x.horario + ")";
+      return l;
+    });
+  }
+  function cuerpo(sede, items){
+    var lineas = lineasDe(items).map(function(l){ return "• " + l; }).join("\n");
+    var det = $("detalle").value.trim(), txt;
+    if(modo === "abrir"){
+      txt = "Le escribo para solicitar la reapertura de mi agenda de consulta en SIME " + sede + ", que había quedado cerrada:\n\n" + lineas + "\n\n";
+      txt += "Agradezco habilitar nuevamente los cupos para que se pueda agendar con normalidad. Quedo atento a su confirmación.\n\n";
+    } else {
+      txt = "Le escribo para solicitar el cierre de mi agenda de consulta en SIME " + sede + ":\n\n" + lineas + "\n\n";
+      var motivo = motivoSel ? motivoSel.toLowerCase() : "";
+      if(motivo && det) txt += "Motivo: " + motivo + " (" + det + ").\n\n";
+      else if(motivo) txt += "Motivo: " + motivo + ".\n\n";
+      else if(det) txt += "Motivo: " + det + ".\n\n";
+      var urgente = items.some(function(x){ var d = diasDesdeHoy(x.fecha); return d >= 0 && d <= 1; });
+      if(urgente) txt += "Lamento avisar con tan poca antelación. ";
+      txt += "Agradezco bloquear los cupos y coordinar el reagendamiento de los pacientes que ya estuvieran citados. Quedo atento a su confirmación.\n\n";
+    }
+    return txt + "Saludos cordiales,\nDr. José Ignacio Chiriboga\nAngiología y Cirugía Vascular";
+  }
+
+  var WA_ICO = '<svg class="wa-ico" viewBox="0 0 24 24"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm0 18.15h-.01a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.22 8.22 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.25-8.23 2.2 0 4.27.86 5.83 2.42a8.19 8.19 0 0 1 2.41 5.82c0 4.54-3.7 8.23-8.24 8.23zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.13-.17.24-.64.8-.79.97-.14.16-.29.18-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.5.11-.11.25-.29.37-.43.12-.15.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.86.85-.86 2.07s.89 2.4 1.01 2.56c.12.17 1.74 2.66 4.22 3.73.59.25 1.05.4 1.41.52.59.19 1.13.16 1.56.1.47-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.15-1.18-.06-.1-.23-.16-.48-.28z"/></svg>';
+
+  function botonWA(c, principal){
+    var a = el("a", "btn " + (principal ? "btn-wa" : "btn-wa2"));
+    a.target = "_blank"; a.rel = "noopener";
+    a.innerHTML = WA_ICO;
+    a.appendChild(el("span", "", c.s));
+    return a;
+  }
+  function urlWA(tel, msg){ return "https://wa.me/" + tel + "?text=" + encodeURIComponent(msg); }
+
+  function pintarSalida(){
+    var cont = $("salida"), map = seleccion(), sedes = Object.keys(map);
+    cont.innerHTML = "";
+    if(!sedes.length) return;
+
+    var paso = el("p", "step");
+    paso.innerHTML = "<i>" + (modo === "cerrar" ? "4" : "3") + "</i> Mensajes listos";
+    paso.style.margin = "26px 4px 12px";
+    cont.appendChild(paso);
+
+    sedes.forEach(function(sede){
+      var items = map[sede], auto = cuerpo(sede, items), lineas = lineasDe(items);
+      var firma = modo + "|" + norm(sede) + "|" + lineas.join(";");
+      var card = el("section", "card");
+
+      var head = el("div", "sede-h");
+      head.appendChild(el("h2", "", "SIME " + sede));
+      head.appendChild(el("span", "", items.length + (items.length === 1 ? " agenda" : " agendas")));
+      card.appendChild(head);
+
+      var ta = document.createElement("textarea");
+      var m = manual[norm(sede)];
+      ta.value = (m && m.auto === auto) ? m.texto : auto;
+      card.appendChild(ta);
+
+      var btns = el("div", "btns"), enlaces = [], contactos = contactosDe(sede);
+      if(!contactos.length) card.appendChild(el("p", "note", "No tienes contactos guardados para esta sede. Añádelos en «Contactos por sede»."));
+
+      contactos.forEach(function(c, i){
+        var a = botonWA(c, i === 0);
+        var ya = hist.some(function(h){ return !h.ok && h.firma === firma && h.tel === c.t; });
+        if(ya) a.lastChild.textContent = "✓ " + c.s;
+        a.addEventListener("click", function(){
+          sincronizar();
+          registrar({ modo:modo, sede:sede, lineas:lineas, firma:firma, contacto:c.s, tel:c.t });
+          preferido[norm(sede)] = c.t; escribir(K_PREF, preferido);
+          a.lastChild.textContent = "✓ " + c.s;
+        });
+        enlaces.push({ a:a, c:c });
+        btns.appendChild(a);
+      });
+
+      function sincronizar(){
+        enlaces.forEach(function(e){ e.a.href = urlWA(e.c.t, saludo() + ", " + e.c.s + ".\n\n" + ta.value); });
+      }
+      sincronizar();
+      ta.addEventListener("input", function(){ manual[norm(sede)] = { auto:auto, texto:ta.value }; sincronizar(); });
+
+      var cp = el("button", "btn btn-ghost", "Copiar texto"); cp.type = "button";
+      cp.addEventListener("click", function(){ copiar(saludo() + ",\n\n" + ta.value, ta); });
+      btns.appendChild(cp);
+
+      card.appendChild(btns);
+      cont.appendChild(card);
+    });
+  }
+
+  /* ---------- seguimiento ---------- */
+  function registrar(e){
+    var prev = hist.filter(function(h){ return !h.ok && h.firma === e.firma && h.tel === e.tel; })[0];
+    if(prev){ prev.ts = Date.now(); }
+    else { e.id = Date.now() + "-" + Math.floor(Math.random()*1e5); e.ts = Date.now(); e.ok = false; hist.unshift(e); }
+    hist = hist.slice(0, 80);
+    escribir(K_HIST, hist);
+    pintarSeguimiento();
+  }
+  function tituloDe(h){ return "SIME " + h.sede + " · " + (h.modo === "abrir" ? "reapertura" : "cierre"); }
+
+  function pintarSeguimiento(){
+    var pend = hist.filter(function(h){ return !h.ok; });
+    $("seguimiento").style.display = pend.length ? "" : "none";
+    var c = $("pendientes"); c.innerHTML = "";
+    pend.forEach(function(h){
+      var it = el("div", "seg-item");
+      it.appendChild(el("div", "t", tituloDe(h)));
+      it.appendChild(el("div", "m", h.lineas.join(" · ")));
+      it.appendChild(el("div", "m", "Aviso a " + h.contacto + " · " + fmtMomento(h.ts)));
+      var b = el("div", "btns");
+
+      var ok = el("button", "btn btn-solid btn-sm", "Confirmado"); ok.type = "button";
+      ok.addEventListener("click", function(){ h.ok = true; h.tsOk = Date.now(); escribir(K_HIST, hist); pintarSeguimiento(); pintarSalida(); });
+      b.appendChild(ok);
+
+      var rec = el("a", "btn btn-wa2 btn-sm"); rec.target = "_blank"; rec.rel = "noopener";
+      rec.innerHTML = WA_ICO; rec.appendChild(el("span", "", "Recordar"));
+      var accion = h.modo === "abrir" ? "la reapertura" : "el cierre";
+      function armar(){
+        rec.href = urlWA(h.tel, saludo() + ", " + h.contacto + ".\n\nLe escribo para confirmar si quedó registrado " + accion +
+          " de mi agenda de consulta en SIME " + h.sede + ":\n\n" + h.lineas.map(function(l){ return "• " + l; }).join("\n") +
+          "\n\nMuchas gracias.\n\nDr. José Ignacio Chiriboga");
+      }
+      armar(); rec.addEventListener("click", armar);
+      b.appendChild(rec);
+
+      var q = el("button", "mini danger", "Quitar"); q.type = "button";
+      q.addEventListener("click", function(){ hist = hist.filter(function(x){ return x !== h; }); escribir(K_HIST, hist); pintarSeguimiento(); pintarSalida(); });
+      b.appendChild(q);
+
+      it.appendChild(b);
+      c.appendChild(it);
+    });
+
+    var hc = $("historial"); hc.innerHTML = "";
+    var oks = hist.filter(function(h){ return h.ok; });
+    if(!oks.length){ hc.appendChild(el("p", "empty", "Aún no hay avisos confirmados.")); return; }
+    oks.slice(0, 30).forEach(function(h){
+      var it = el("div", "seg-item");
+      it.appendChild(el("div", "t", tituloDe(h)));
+      it.appendChild(el("div", "m", h.lineas.join(" · ")));
+      it.appendChild(el("div", "m", "Confirmado por " + h.contacto + " · " + fmtMomento(h.tsOk || h.ts)));
+      hc.appendChild(it);
+    });
+    var v = el("button", "mini danger", "Vaciar historial"); v.type = "button";
+    v.addEventListener("click", function(){ hist = hist.filter(function(h){ return !h.ok; }); escribir(K_HIST, hist); pintarSeguimiento(); });
+    hc.appendChild(v);
+  }
+
+  /* ---------- utilidades ---------- */
+  function copiar(texto, campo){
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(texto).then(toast, fb); } else { fb(); }
+    function fb(){ if(!campo) return; campo.focus(); campo.select(); try{ document.execCommand("copy"); toast(); }catch(e){} }
+  }
+  var tTimer;
+  function toast(){ var t = $("toast"); t.classList.add("on"); clearTimeout(tTimer); tTimer = setTimeout(function(){ t.classList.remove("on"); }, 1700); }
+
+  function pintarMotivos(){
+    var c = $("motivos"); c.innerHTML = "";
+    MOTIVOS.forEach(function(m){
+      var b = el("button", "chip", m); b.type = "button";
+      b.setAttribute("aria-pressed", motivoSel === m ? "true" : "false");
+      b.addEventListener("click", function(){ motivoSel = (motivoSel === m) ? "" : m; pintarMotivos(); pintarSalida(); });
+      c.appendChild(b);
+    });
+  }
+  function pintarDirectorio(){
+    var d = $("directorio"); d.innerHTML = "";
+    Object.keys(SEDES).forEach(function(sede){
+      d.appendChild(el("h3", "", "SIME " + sede));
+      var ul = el("ul");
+      SEDES[sede].forEach(function(c){
+        var li = el("li"); li.appendChild(el("span", "", c.n));
+        var a = el("a", "", telBonito(c.t)); a.href = "https://wa.me/" + c.t; a.target = "_blank"; a.rel = "noopener";
+        li.appendChild(a); ul.appendChild(li);
+      });
+      d.appendChild(ul);
+    });
+    var h = $("verHorarios"); h.innerHTML = "";
+    var ul2 = el("ul");
+    [1,2,3,4,5,6,0].forEach(function(i){
+      if(!(AGENDAS[i]||[]).length) return;
+      var li = el("li"); li.appendChild(el("span", "", DIAS_BONITOS[i]));
+      li.appendChild(el("span", "", AGENDAS[i].map(function(a){ return a.sede + " " + a.horario + (a.opcional ? " (opcional)" : ""); }).join(" · ")));
+      ul2.appendChild(li);
+    });
+    h.appendChild(ul2);
+  }
+
+  function pintarModo(){
+    $("mCerrar").setAttribute("aria-pressed", modo === "cerrar" ? "true" : "false");
+    $("mAbrir").setAttribute("aria-pressed", modo === "abrir" ? "true" : "false");
+    $("cardMotivo").style.display = modo === "cerrar" ? "" : "none";
+    $("t2").textContent = modo === "cerrar" ? "Agendas a cerrar" : "Agendas a reabrir";
+  }
+
+  function refrescar(){ pintarRapidas(); pintarAgendas(); pintarSalida(); }
+  function reiniciar(){ editado = {}; parcial = {}; manual = {}; refrescar(); }
+
+  /* ---------- editores ---------- */
+  function abrirEditor(cual, obligatorio){
+    editor = cual;
+    $("err").style.display = "none";
+    $("cancelar").style.display = obligatorio ? "none" : "";
+    $("restaurar").style.display = cual === "horarios" ? "" : "none";
+    $("aMano").style.display = cual === "clave" ? "" : "none";
+    $("raw").style.display = cual === "clave" ? "none" : "";
+    $("clave").style.display = cual === "clave" ? "" : "none";
+    $("guardar").textContent = cual === "clave" ? "Desbloquear" : "Guardar";
+    if(cual === "clave"){
+      $("setupT").textContent = "Desbloquea tus contactos";
+      $("setupL").textContent = "Los teléfonos de los coordinadores van cifrados dentro de esta página. Escribe tu clave una vez y quedan guardados en este dispositivo.";
+      $("setupH").textContent = "";
+      $("clave").value = "";
+      $("setup").style.display = ""; $("app").style.display = "none";
+      return;
+    }
+    if(cual === "contactos"){
+      $("setupT").textContent = obligatorio ? "Carga tus contactos" : "Editar contactos";
+      $("setupL").textContent = "Los teléfonos de los coordinadores no viajan en el código de esta página: se guardan solo en este navegador.";
+      $("setupH").innerHTML = "Una línea por persona: <strong>Nombre, teléfono</strong>. Las líneas que empiezan con <strong>#</strong> abren una sede. Tercer dato opcional para el saludo: <em>Ana Karina Contrera, 0987891497, Ana Karina</em>.";
+      $("raw").placeholder = "# Sede\nNombre Apellido, 09XXXXXXXX\nOtro Nombre, 09XXXXXXXX";
+      $("raw").value = obligatorio ? "" : serializarContactos();
+    } else {
+      $("setupT").textContent = "Editar horarios";
+      $("setupL").textContent = "Tus bloques de consulta por día de la semana. La página los usa para detectar qué agendas caen en cada fecha.";
+      $("setupH").innerHTML = "Una línea por día: <strong>Día: Sede horario | Sede horario</strong>. Añade <strong>(opcional)</strong> a un bloque que no atiendes todas las semanas: aparecerá desmarcado.";
+      $("raw").placeholder = "";
+      $("raw").value = horarioTxt;
+    }
+    $("setup").style.display = ""; $("app").style.display = "none";
+    window.scrollTo(0,0);
+  }
+  function mostrarApp(){
+    $("setup").style.display = "none"; $("app").style.display = "";
+    pintarDirectorio(); pintarModo(); pintarSeguimiento(); refrescar();
+  }
+  function fallo(msg){ $("err").textContent = msg; $("err").style.display = "block"; }
+
+  function b64(x){ var b = atob(x), u = new Uint8Array(b.length); for(var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  function descifrar(clave){
+    var d = CONTACTOS_CIFRADOS, enc = new TextEncoder();
+    return crypto.subtle.importKey("raw", enc.encode(clave), "PBKDF2", false, ["deriveKey"]).then(function(km){
+      return crypto.subtle.deriveKey({ name:"PBKDF2", salt:b64(d.salt), iterations:d.it, hash:"SHA-256" }, km, { name:"AES-GCM", length:256 }, false, ["decrypt"]);
+    }).then(function(k){
+      return crypto.subtle.decrypt({ name:"AES-GCM", iv:b64(d.iv) }, k, b64(d.ct));
+    }).then(function(buf){ return new TextDecoder().decode(buf); });
+  }
+  $("aMano").addEventListener("click", function(){ abrirEditor("contactos", true); });
+  $("clave").addEventListener("keydown", function(e){ if(e.key === "Enter") $("guardar").click(); });
+
+  $("guardar").addEventListener("click", function(){
+    if(editor === "clave"){
+      $("err").style.display = "none";
+      descifrar($("clave").value.trim()).then(function(txt){
+        var r = parsearContactos(txt);
+        if(!r.total) throw new Error("vacío");
+        SEDES = r.sedes; escribir(K_CONT, SEDES); mostrarApp();
+      }).catch(function(){ fallo("Clave incorrecta. Revisa mayúsculas y guiones."); });
+      return;
+    }
+    if(editor === "contactos"){
+      var r = parsearContactos($("raw").value);
+      if(!r.total) return fallo("No pude leer ningún contacto. Cada sede empieza con # y cada persona va como «Nombre, teléfono».");
+      SEDES = r.sedes; escribir(K_CONT, SEDES);
+    } else {
+      var h = parsearHorarios($("raw").value);
+      if(!h.total) return fallo("No pude leer ningún bloque. Ejemplo: «Lunes: Cumbayá 08h00–10h00 | Portal desde las 15h00».");
+      AGENDAS = h.agendas; horarioTxt = $("raw").value.trim(); escribir(K_HOR, horarioTxt);
+    }
+    mostrarApp();
+  });
+  $("cancelar").addEventListener("click", mostrarApp);
+  $("restaurar").addEventListener("click", function(){ $("raw").value = HORARIO_ORIGINAL; });
+  $("editarC").addEventListener("click", function(){ abrirEditor("contactos", false); });
+  $("editarH").addEventListener("click", function(){ abrirEditor("horarios", false); });
+  $("exportar").addEventListener("click", function(){ copiar(serializarContactos(), null); });
+
+  $("mCerrar").addEventListener("click", function(){ modo = "cerrar"; pintarModo(); reiniciar(); });
+  $("mAbrir").addEventListener("click", function(){ modo = "abrir"; pintarModo(); reiniciar(); });
+  $("d1").addEventListener("change", reiniciar);
+  $("d2").addEventListener("change", reiniciar);
+  $("detalle").addEventListener("input", pintarSalida);
+  $("rango").addEventListener("change", function(){
+    $("d2wrap").style.display = this.checked ? "" : "none";
+    if(this.checked && !$("d2").value) $("d2").value = $("d1").value;
+    reiniciar();
+  });
+
+  /* ---------- arranque ---------- */
+  var ht = leer(K_HOR);
+  if(typeof ht === "string" && parsearHorarios(ht).total) horarioTxt = ht;
+  AGENDAS = parsearHorarios(horarioTxt).agendas;
+  hist = leer(K_HIST) || []; if(!Array.isArray(hist)) hist = [];
+  preferido = leer(K_PREF) || {};
+
+  var sc = leer(K_CONT);
+  if(sc && typeof sc === "object" && Object.keys(sc).length) SEDES = sc;
+  else if(CONTACTOS_INICIALES) SEDES = parsearContactos(CONTACTOS_INICIALES).sedes;
+
+  $("d1").value = iso(hoy0());
+  pintarMotivos();
+  if(Object.keys(SEDES).length) mostrarApp();
+  else abrirEditor(CONTACTOS_CIFRADOS && window.crypto && crypto.subtle ? "clave" : "contactos", true);
+})();
+</script>
+</body>
+</html>
