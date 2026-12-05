@@ -59,6 +59,10 @@
   .chip:hover{border-color:var(--accent)}
   .chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
   .quick{margin-bottom:14px}
+  .frase{display:flex;gap:8px}
+  .frase input{flex:1;min-width:0}
+  .hint.ok{color:var(--accent);font-size:13.5px}
+  .hint.mal{color:var(--danger);font-size:13.5px}
   .agenda{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--field)}
   .agenda .top{display:flex;align-items:flex-start;gap:11px;padding:11px 12px}
   .agenda label{display:flex;align-items:flex-start;gap:11px;flex:1;cursor:pointer;min-width:0}
@@ -145,6 +149,15 @@
     <section class="card" id="seguimiento" style="display:none">
       <p class="step"><i>!</i> Pendientes de confirmación</p>
       <div id="pendientes"></div>
+    </section>
+
+    <section class="card">
+      <p class="step"><i>★</i> Dímelo en una frase</p>
+      <div class="frase">
+        <input type="text" id="frase" placeholder="Ej.: suspender la agenda hoy, urgente" autocomplete="off" enterkeyhint="go">
+        <button class="btn btn-solid" id="interpretar" type="button">Preparar</button>
+      </div>
+      <p class="hint" id="entendido">Escribe o dicta: «hoy urgente», «el lunes por cirugía», «del 6 al 16 de febrero por vacaciones», «reabrir el martes».</p>
     </section>
 
     <section class="card">
@@ -239,12 +252,14 @@
 
   var DIAS = ["domingo","lunes","martes","miercoles","jueves","viernes","sabado"];
   var DIAS_BONITOS = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
-  var MOTIVOS = ["Cirugía programada","Congreso / académico","Viaje","Vacaciones","Motivo personal","Imprevisto"];
+  var MOTIVOS = ["Cirugía programada","Emergencia quirúrgica","Congreso / académico","Viaje","Vacaciones","Motivo personal","Imprevisto"];
   var COMPUESTOS = ["ana","maria","jose","juan","luis","rosa","carmen"];
 
   var SEDES = {}, AGENDAS = {}, horarioTxt = HORARIO_ORIGINAL;
   var hist = [], preferido = {};
   var modo = "cerrar", motivoSel = "", editado = {}, parcial = {}, manual = {}, editor = "";
+  var fraseInicial = "";
+  try{ fraseInicial = new URLSearchParams(location.search).get("q") || ""; }catch(e){}
 
   var $ = function(id){ return document.getElementById(id); };
   function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt !== undefined) e.textContent = txt; return e; }
@@ -657,6 +672,124 @@
   function refrescar(){ pintarRapidas(); pintarAgendas(); pintarSalida(); }
   function reiniciar(){ editado = {}; parcial = {}; manual = {}; refrescar(); }
 
+  /* ---------- frase libre ---------- */
+  var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  function interpretar(frase){
+    var t = " " + norm(frase).replace(/setiembre/g,"septiembre").replace(/[.,;:!?¿¡()]/g," ").replace(/\s+/g," ") + " ";
+    var r = { modo:"cerrar", motivo:"", desde:null, hasta:null, sedes:[], franja:"", dias:null };
+    var hoy = hoy0(), M = "(" + MESES.join("|") + ")", SEP = "(?:al|a|hasta el|hasta|-)", m;
+    function mas(n){ var d = new Date(hoy.getTime()); d.setDate(d.getDate()+n); return d; }
+    function anio(y){ y = +y; return y < 100 ? 2000 + y : y; }
+    function fecha(d, mes, y){
+      if(y) return new Date(anio(y), mes, +d);
+      var x = new Date(hoy.getFullYear(), mes, +d);
+      return x < hoy ? new Date(hoy.getFullYear()+1, mes, +d) : x;
+    }
+
+    if(/ (reabr|reapert|reactiv|volver a abrir|abrir de nuevo|habilit)/.test(t)) r.modo = "abrir";
+
+    var am = / (en|por|de) la manana /.test(t), pm = / (en|por|de) la tarde /.test(t);
+    if(am !== pm) r.franja = am ? "am" : "pm";
+    t = t.replace(/ (en|por|de) la manana /g, " ");
+
+    var cx = / (cirugia|quirofano|quirurgic|operar|operacion|opero)/.test(t), urg = / (urgen|emergencia)/.test(t);
+    if(/ emergencia/.test(t) || (cx && urg)) r.motivo = "Emergencia quirúrgica";
+    else if(/ vacacion/.test(t)) r.motivo = "Vacaciones";
+    else if(/ (viaj|vuelo)/.test(t)) r.motivo = "Viaje";
+    else if(/ (congreso|curso|academ|simposio|jornadas|docencia)/.test(t)) r.motivo = "Congreso / académico";
+    else if(cx) r.motivo = "Cirugía programada";
+    else if(/ (personal|familiar)/.test(t)) r.motivo = "Motivo personal";
+    else if(urg || / imprevisto/.test(t)) r.motivo = "Imprevisto";
+
+    var vistas = {};
+    Object.keys(AGENDAS).forEach(function(d){ AGENDAS[d].forEach(function(a){
+      if(!vistas[a.sede] && t.indexOf(" " + norm(a.sede) + " ") !== -1){ vistas[a.sede] = 1; r.sedes.push(a.sede); }
+    }); });
+
+    if((m = t.match(new RegExp(" (\\d{1,2})(?: de " + M + ")?(?: del? (\\d{4}))? " + SEP + " (?:el )?(\\d{1,2}) de " + M + "(?: del? (\\d{4}))? ")))){
+      r.hasta = fecha(m[4], MESES.indexOf(m[5]), m[6]);
+      r.desde = new Date(m[3] ? anio(m[3]) : r.hasta.getFullYear(), m[2] ? MESES.indexOf(m[2]) : r.hasta.getMonth(), +m[1]);
+      if(r.desde > r.hasta) r.desde.setFullYear(r.desde.getFullYear()-1);
+    } else if((m = t.match(new RegExp(" (\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))? " + SEP + " (?:el )?(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))? ")))){
+      r.hasta = fecha(m[4], +m[5]-1, m[6]);
+      r.desde = new Date(m[3] ? anio(m[3]) : r.hasta.getFullYear(), +m[2]-1, +m[1]);
+      if(r.desde > r.hasta) r.desde.setFullYear(r.desde.getFullYear()-1);
+    } else if((m = t.match(/ (\d{1,2}) (?:al|hasta el|hasta) (?:el )?(\d{1,2}) /))){
+      r.hasta = new Date(hoy.getFullYear(), hoy.getMonth(), +m[2]);
+      if(r.hasta < hoy) r.hasta.setMonth(r.hasta.getMonth()+1);
+      r.desde = new Date(r.hasta.getFullYear(), r.hasta.getMonth(), +m[1]);
+    } else if((m = t.match(new RegExp(" (\\d{1,2}) de " + M + "(?: del? (\\d{4}))? ")))){
+      r.desde = fecha(m[1], MESES.indexOf(m[2]), m[3]);
+    } else if((m = t.match(/ (\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))? /))){
+      r.desde = fecha(m[1], +m[2]-1, m[3]);
+    } else if(/ hoy y manana /.test(t)){ r.desde = mas(0); r.hasta = mas(1);
+    } else if(/ pasado manana /.test(t)){ r.desde = mas(2);
+    } else if(/ manana /.test(t)){ r.desde = mas(1);
+    } else if(/ hoy /.test(t)){ r.desde = mas(0);
+    } else if(/ (proxima semana|semana que viene|semana proxima|siguiente semana) /.test(t)){
+      r.desde = mas(((8 - hoy.getDay()) % 7) || 7); r.hasta = new Date(r.desde.getTime()); r.hasta.setDate(r.hasta.getDate()+5);
+    } else if(/ esta semana /.test(t)){
+      r.desde = mas(0); r.hasta = mas((6 - hoy.getDay() + 7) % 7);
+    } else {
+      var re = /(lunes|martes|miercoles|jueves|viernes|sabado|domingo)/g, ds = [], x;
+      while((x = re.exec(t))) ds.push(DIAS.indexOf(x[1]));
+      var prox = function(dia, base){ var n = (dia - base.getDay() + 7) % 7; var d = new Date(base.getTime()); d.setDate(d.getDate() + n); return d; };
+      if(ds.length){
+        r.desde = prox(ds[0], mas(1));
+        if(ds.length > 1){
+          r.hasta = prox(ds[ds.length-1], r.desde);
+          if(!new RegExp("(" + DIAS.join("|") + ") (?:al|a|hasta el|hasta) (?:el )?(" + DIAS.join("|") + ")").test(t)) r.dias = ds;
+        }
+      }
+    }
+    if(r.hasta && r.desde && r.hasta.getTime() === r.desde.getTime()) r.hasta = null;
+    return r;
+  }
+  function horaInicio(h){ var m = String(h).match(/(\d{1,2})\s*[h:]/); return m ? +m[1] : null; }
+
+  function aplicarFrase(){
+    var txt = $("frase").value.trim(), out = $("entendido");
+    if(!txt) return;
+    var r = interpretar(txt);
+    if(!r.desde){
+      out.className = "hint mal";
+      out.textContent = "No encontré la fecha. Prueba con «hoy», «mañana», «el lunes» o «del 6 al 16 de febrero».";
+      return;
+    }
+    modo = r.modo; motivoSel = r.modo === "cerrar" ? r.motivo : "";
+    $("d1").value = iso(r.desde);
+    $("rango").checked = !!r.hasta; $("d2wrap").style.display = r.hasta ? "" : "none";
+    if(r.hasta) $("d2").value = iso(r.hasta);
+    $("detalle").value = "";
+    editado = {}; parcial = {}; manual = {};
+    slots().forEach(function(x){
+      var h = horaInicio(x.horario), fuera = false;
+      if(r.sedes.length && r.sedes.indexOf(x.sede) === -1) fuera = true;
+      if(r.franja && h !== null && ((r.franja === "am") !== (h < 12))) fuera = true;
+      if(r.dias && r.dias.indexOf(x.fecha.getDay()) === -1) fuera = true;
+      if(fuera) editado[x.k] = false;
+      else if(x.opcional && r.sedes.length === 1 && !r.hasta) editado[x.k] = true;
+    });
+    pintarModo(); pintarMotivos(); refrescar();
+
+    var n = slots().filter(function(x){ return x.on; }).length;
+    var partes = [r.modo === "abrir" ? "reabrir" : "cerrar",
+                  r.hasta ? "del " + fmtLargo(r.desde) + " al " + fmtLargo(r.hasta) : fmtLargo(r.desde)];
+    if(r.dias) partes.push("solo " + r.dias.map(function(d){ return DIAS_BONITOS[d].toLowerCase(); }).join(" y "));
+    if(r.sedes.length) partes.push("solo " + r.sedes.join(" y "));
+    if(r.franja) partes.push(r.franja === "am" ? "bloques de la mañana" : "bloques de la tarde");
+    if(motivoSel) partes.push("motivo: " + motivoSel.toLowerCase());
+    if(!n){
+      out.className = "hint mal";
+      out.textContent = "Entendí: " + partes.join(" · ") + ". Pero no tienes agenda de SIME que coincida.";
+      return;
+    }
+    out.className = "hint ok";
+    out.textContent = "Entendí: " + partes.join(" · ") + ". " + n + (n === 1 ? " agenda lista" : " agendas listas") + " abajo: revisa y envía.";
+    var dest = $("salida");
+    if(dest && dest.scrollIntoView) setTimeout(function(){ dest.scrollIntoView({ behavior:"smooth", block:"start" }); }, 60);
+  }
+
   /* ---------- editores ---------- */
   function abrirEditor(cual, obligatorio){
     editor = cual;
@@ -694,6 +827,7 @@
   function mostrarApp(){
     $("setup").style.display = "none"; $("app").style.display = "";
     pintarDirectorio(); pintarModo(); pintarSeguimiento(); refrescar();
+    if(fraseInicial){ $("frase").value = fraseInicial; fraseInicial = ""; aplicarFrase(); }
   }
   function fallo(msg){ $("err").textContent = msg; $("err").style.display = "block"; }
 
@@ -736,6 +870,8 @@
   $("editarH").addEventListener("click", function(){ abrirEditor("horarios", false); });
   $("exportar").addEventListener("click", function(){ copiar(serializarContactos(), null); });
 
+  $("interpretar").addEventListener("click", aplicarFrase);
+  $("frase").addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); aplicarFrase(); } });
   $("mCerrar").addEventListener("click", function(){ modo = "cerrar"; pintarModo(); reiniciar(); });
   $("mAbrir").addEventListener("click", function(){ modo = "abrir"; pintarModo(); reiniciar(); });
   $("d1").addEventListener("change", reiniciar);
