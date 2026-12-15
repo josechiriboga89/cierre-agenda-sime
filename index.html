@@ -133,7 +133,7 @@
     <h2 id="setupT"></h2>
     <p class="lead" id="setupL"></p>
     <textarea id="raw" class="mono" spellcheck="false"></textarea>
-    <input type="password" id="clave" placeholder="Clave" autocomplete="off" autocapitalize="off" spellcheck="false" style="display:none">
+    <input type="password" id="clave" placeholder="PIN" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" style="display:none">
     <p class="hint" id="setupH"></p>
     <p class="err" id="err"></p>
     <div class="btns">
@@ -237,7 +237,7 @@
   /* Contactos precargados: vacío en la versión pública. */
   var CONTACTOS_INICIALES = "";
   /* Contactos cifrados (AES-GCM, clave derivada con PBKDF2): solo se leen con la clave. */
-  var CONTACTOS_CIFRADOS = {"it": 600000, "salt": "3ORQSLCXDkrZYpG9eW+rLw==", "iv": "iX/RIxvnTYOWP3Px", "ct": "5wLnuayocIIi5dm8f52n/WGypHMzbFU7TL93Q9R4LLxjvB3DNC1IKg3IKgjiXEJgxH7o5oNbHZl9MMNsXmZSMKAXSRdWoUDhc7g8qAClOB9O9Yiu/s54G1u+O0+WLXhZhrJFUj5Wi+hsKgsnqiu+oqPEig5uKBSuLDpWCijkiBm6L/YUathdhR+rhTvPhyHsPbhgZI+LGl/p1Z+Yw5s7nGBWhzkaL+mbLIB6JNQojMIbn2fOMBTgcdsXieYVaasfpERmqrCTmeEaHbfJVfIQ2DOx4sPceM6BuHH6LoEnirtq4svvTonzRnIjEDVTJewbYIw57+PpG5wRtegP3O4kxmvkJQi/B01FJaGykniMgU5HYfcEgBqZd+ET3CNI9xInYt8AY2NgQEaqZySVBD8VzHE6GsQV9yDinqVILnCJ3N8pH7FSpSmD0A+9l8NfFULywefBLlEwaTGPypEK1q2nKKMhRqijPocYRjCLedYcy+Sd8lfOYoN71TwP+ddvzas="};
+  var CONTACTOS_CIFRADOS = {"it": 2000000, "salt": "UeD7jGh7rzR+FpERkKkbLg==", "iv": "ZZX5ASiSCipSCyGD", "ct": "CZDeOlHE68SARJcWCFTiVUzJldKZTFyw8/u0LfAQem7bTcyTd2669DjUvqMuI7LvMqjXohv2oRktOFLTf9a41bW3GimiZlzsPX/u8e5HnG1oNvqE5ROzkS9hVNgv3Aeu1yv666o6cIuA9TWY9rcWCAHZQ8cU94H18yyxOAkCdihWvxQ3kXQ0r3AhAyti9PaStglchKI2ihPLiMJFtO1jKyEiKVtHAI3V5bmIFVv/d99w56Eq/1vZ2EekmxwYUtkFhYANc9hEJSN+AHl3pau7qrOFgrWvaWPuzogCaG1LrfQpLNkf8URybz+QW2kJRLnhlgmPFxcJkyGQlNkKYsNcS4vOumHX2XA0oxujRgdPUHOLFHUpr6AIewFy7QDpAu79V8NNvVAMjtTxQX+MowBQwO881O+QKiggoFrOeg8jNQScJpOKV4qN8utZBqmZZfHspYkZWhPpGps5UeuvuQYeZ0Eruu3yd3DuvCKjJcQZgcgp32orF3Wbm960NupHw/U="};
 
   var CONTACTOS_VERSION = 2, K_CVER = "sime_contactos_version";
   var K_CONT = "sime_contactos_v1", K_HOR = "sime_horarios_v1", K_HIST = "sime_historial_v1", K_PREF = "sime_preferido_v1";
@@ -846,8 +846,8 @@
     $("guardar").textContent = cual === "clave" ? "Desbloquear" : "Guardar";
     if(cual === "clave"){
       $("setupT").textContent = "Desbloquea tus contactos";
-      $("setupL").textContent = desfasados ? "Hay una lista de contactos actualizada. Escribe tu clave para cargarla en este dispositivo."
-        : "Los teléfonos de los coordinadores van cifrados dentro de esta página. Escribe tu clave una vez y quedan guardados en este dispositivo.";
+      $("setupL").textContent = desfasados ? "Hay una lista de contactos actualizada. Escribe tu PIN para cargarla en este dispositivo."
+        : "Los teléfonos de los coordinadores van cifrados dentro de esta página. Escribe tu PIN una vez y quedan guardados en este dispositivo.";
       $("setupH").textContent = "";
       $("clave").value = "";
       $("setup").style.display = ""; $("app").style.display = "none";
@@ -891,11 +891,13 @@
   $("guardar").addEventListener("click", function(){
     if(editor === "clave"){
       $("err").style.display = "none";
+      $("guardar").disabled = true; $("guardar").textContent = "Desbloqueando…";
       descifrar($("clave").value.trim()).then(function(txt){
+        $("guardar").disabled = false;
         var r = parsearContactos(txt);
         if(!r.total) throw new Error("vacío");
         SEDES = r.sedes; escribir(K_CONT, SEDES); escribir(K_CVER, CONTACTOS_VERSION); mostrarApp();
-      }).catch(function(){ fallo("Clave incorrecta. Revisa mayúsculas y guiones."); });
+      }).catch(function(){ $("guardar").disabled = false; $("guardar").textContent = "Desbloquear"; $("clave").value = ""; fallo("PIN incorrecto."); });
       return;
     }
     if(editor === "contactos"){
