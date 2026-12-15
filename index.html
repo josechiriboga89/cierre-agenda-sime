@@ -237,8 +237,9 @@
   /* Contactos precargados: vacío en la versión pública. */
   var CONTACTOS_INICIALES = "";
   /* Contactos cifrados (AES-GCM, clave derivada con PBKDF2): solo se leen con la clave. */
-  var CONTACTOS_CIFRADOS = {"it": 600000, "salt": "HT4dkhePpIeukD9p2IYSFA==", "iv": "r7hPWJ3FtM1FYfLN", "ct": "Kp9fVzq+rCN9qr+RWyQrRwnuC8B3DBa43WNQQ7drCZ0158mYV3dNrkfOczBBjvKm3IKyYgHrOs46GxdkeK+mB5F9zyA35sWDfQDsDTqinIswvbfjNBul7r3PBtHXTivupB1He70IWNOMuUBhaRI92LU40QIezJ/2lxj8+yWX2+o/g9EcOO8p1qAjj54gT/q3GyW2uvlCvu0/v17osecSATsWJQ6tsNwTN3O1pSc+4W2Hbo8lXd2WIDXfZe4079KYYXYRKp8Lj7iZpydRbqH4fDZwZKhwLPSCGTSwmjcR8/xuPi97I/MEo1uwQC7O2A73olCyiaiZMq1VQz6Ue51+9Gg5sNsQZczcyTPHqwBDKM5Lvf5Ds3KLnjkHbbc38MsTDrKjUTLoNh/gzmN3n76zI8H+VUmZkeVb+Se9h536pCKtO4WzXuZbPGaLk0I19LPuKgiMBr+ubMd9hzACvQ=="};
+  var CONTACTOS_CIFRADOS = {"it": 600000, "salt": "3ORQSLCXDkrZYpG9eW+rLw==", "iv": "iX/RIxvnTYOWP3Px", "ct": "5wLnuayocIIi5dm8f52n/WGypHMzbFU7TL93Q9R4LLxjvB3DNC1IKg3IKgjiXEJgxH7o5oNbHZl9MMNsXmZSMKAXSRdWoUDhc7g8qAClOB9O9Yiu/s54G1u+O0+WLXhZhrJFUj5Wi+hsKgsnqiu+oqPEig5uKBSuLDpWCijkiBm6L/YUathdhR+rhTvPhyHsPbhgZI+LGl/p1Z+Yw5s7nGBWhzkaL+mbLIB6JNQojMIbn2fOMBTgcdsXieYVaasfpERmqrCTmeEaHbfJVfIQ2DOx4sPceM6BuHH6LoEnirtq4svvTonzRnIjEDVTJewbYIw57+PpG5wRtegP3O4kxmvkJQi/B01FJaGykniMgU5HYfcEgBqZd+ET3CNI9xInYt8AY2NgQEaqZySVBD8VzHE6GsQV9yDinqVILnCJ3N8pH7FSpSmD0A+9l8NfFULywefBLlEwaTGPypEK1q2nKKMhRqijPocYRjCLedYcy+Sd8lfOYoN71TwP+ddvzas="};
 
+  var CONTACTOS_VERSION = 2, K_CVER = "sime_contactos_version";
   var K_CONT = "sime_contactos_v1", K_HOR = "sime_horarios_v1", K_HIST = "sime_historial_v1", K_PREF = "sime_preferido_v1";
 
   var HORARIO_ORIGINAL = [
@@ -298,11 +299,21 @@
         return;
       }
       if(!actual) return;
-      var p = l.split(",").map(function(x){ return x.trim(); });
-      if(p.length < 2) return;
-      var tel = normalizarTel(p[1]);
-      if(!p[0] || tel.length < 10) return;
-      sedes[actual].push({ n:p[0], t:tel, s:(p[2] || saludoDe(p[0])) });
+      var esCc = /^cc\s*:/i.test(l);
+      var p = l.replace(/^cc\s*:/i, "").split(",").map(function(x){ return x.trim(); }).filter(Boolean);
+      var nombre = "", tel = "", sal = "", correos = [];
+      p.forEach(function(x, i){
+        if(x.indexOf("@") !== -1) correos.push(x.toLowerCase());
+        else if(x.replace(/[^\d]/g, "").length >= 7) tel = normalizarTel(x);
+        else if(!nombre && i === 0) nombre = x;
+        else sal = x;
+      });
+      if(esCc){
+        correos.forEach(function(e){ sedes[actual].push({ n:nombre, t:"", s:"", e:e, cc:true }); total++; });
+        return;
+      }
+      if(!nombre || (tel.length < 10 && !correos.length)) return;
+      sedes[actual].push({ n:nombre, t:(tel.length >= 10 ? tel : ""), s:(sal || saludoDe(nombre)), e:(correos[0] || "") });
       total++;
     });
     return { sedes:sedes, total:total };
@@ -312,7 +323,8 @@
     Object.keys(SEDES).forEach(function(sede){
       out.push("# " + sede);
       SEDES[sede].forEach(function(c){
-        out.push(c.n + ", 0" + c.t.slice(3) + (c.s !== saludoDe(c.n) ? ", " + c.s : ""));
+        if(c.cc){ out.push("cc: " + (c.n ? c.n + ", " : "") + c.e); return; }
+        out.push(c.n + (c.t ? ", 0" + c.t.slice(3) : "") + (c.s !== saludoDe(c.n) ? ", " + c.s : "") + (c.e ? ", " + c.e : ""));
       });
       out.push("");
     });
@@ -320,12 +332,24 @@
   }
   function contactosDe(sede){
     var k = Object.keys(SEDES).filter(function(x){ return norm(x) === norm(sede); })[0];
-    var lista = k ? SEDES[k].slice() : [];
+    var lista = k ? SEDES[k].filter(function(c){ return c.t && !c.cc; }) : [];
     var pref = preferido[norm(sede)];
     if(pref){
       lista.sort(function(a,b){ return (b.t === pref) - (a.t === pref); });
     }
     return lista;
+  }
+
+  function correosDe(sede){
+    var k = Object.keys(SEDES).filter(function(x){ return norm(x) === norm(sede); })[0];
+    var l = k ? SEDES[k] : [], para = l.filter(function(c){ return c.e && !c.cc; });
+    return { to:para.map(function(c){ return c.e; }), cc:l.filter(function(c){ return c.e && c.cc; }).map(function(c){ return c.e; }),
+             nombres:juntar(para.map(function(c){ return c.s; })) };
+  }
+  function juntar(a){ return a.length < 2 ? (a[0] || "") : a.slice(0, -1).join(", ") + " y " + a[a.length-1]; }
+  function urlCorreo(m, asunto, cuerpo){
+    return "mailto:" + m.to.join(",") + "?" + (m.cc.length ? "cc=" + encodeURIComponent(m.cc.join(",")) + "&" : "") +
+           "subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(cuerpo);
   }
 
   /* ---------- horarios ---------- */
@@ -530,11 +554,25 @@
       ta.value = (m && m.auto === auto) ? m.texto : auto;
       card.appendChild(ta);
 
-      var btns = el("div", "btns"), enlaces = [], contactos = contactosDe(sede);
-      if(!contactos.length) card.appendChild(el("p", "note", "No tienes contactos guardados para esta sede. Añádelos en «Contactos por sede»."));
+      var btns = el("div", "btns"), enlaces = [], contactos = contactosDe(sede), mail = correosDe(sede), bm = null;
+      if(mail.to.length){
+        var f1 = fmtLargo(items[0].fecha), f2 = fmtLargo(items[items.length-1].fecha);
+        var asunto = (modo === "abrir" ? "Reapertura" : "Cierre") + " de agenda de consulta - SIME " + sede + " - " +
+                     (f1 === f2 ? f1 : "del " + f1 + " al " + f2) + " - Dr. José Ignacio Chiriboga";
+        bm = el("a", "btn btn-solid"); bm.target = "_blank"; bm.rel = "noopener";
+        var yaM = hist.some(function(h){ return !h.ok && h.firma === firma && h.mail; });
+        bm.textContent = (yaM ? "✓ " : "") + "Correo a " + mail.nombres + (mail.cc.length ? " (+" + mail.cc.length + " en copia)" : "");
+        bm.addEventListener("click", function(){
+          sincronizar();
+          registrar({ modo:modo, sede:sede, lineas:lineas, firma:firma, contacto:mail.nombres + " (correo)", tel:"", mail:{ to:mail.to, cc:mail.cc, nombres:mail.nombres } });
+          bm.textContent = "✓ Correo a " + mail.nombres + (mail.cc.length ? " (+" + mail.cc.length + " en copia)" : "");
+        });
+        btns.appendChild(bm);
+      }
+      if(!contactos.length && !mail.to.length) card.appendChild(el("p", "note", "No tienes contactos guardados para esta sede. Añádelos en «Contactos por sede»."));
 
       contactos.forEach(function(c, i){
-        var a = botonWA(c, i === 0);
+        var a = botonWA(c, i === 0 && !bm);
         var ya = hist.some(function(h){ return !h.ok && h.firma === firma && h.tel === c.t; });
         if(ya) a.lastChild.textContent = "✓ " + c.s;
         a.addEventListener("click", function(){
@@ -549,6 +587,7 @@
 
       function sincronizar(){
         enlaces.forEach(function(e){ e.a.href = urlWA(e.c.t, saludo() + ", " + e.c.s + ".\n\n" + ta.value); });
+        if(bm) bm.href = urlCorreo(mail, asunto, saludo() + ", " + mail.nombres + ".\n\n" + ta.value);
       }
       sincronizar();
       ta.addEventListener("input", function(){ manual[norm(sede)] = { auto:auto, texto:ta.value }; sincronizar(); });
@@ -564,8 +603,8 @@
 
   /* ---------- seguimiento ---------- */
   function registrar(e){
-    var prev = hist.filter(function(h){ return !h.ok && h.firma === e.firma && h.tel === e.tel; })[0];
-    if(prev){ prev.ts = Date.now(); }
+    var prev = hist.filter(function(h){ return !h.ok && h.firma === e.firma && h.tel === e.tel && !!h.mail === !!e.mail; })[0];
+    if(prev && !!prev.mail === !!e.mail){ prev.ts = Date.now(); }
     else { e.id = Date.now() + "-" + Math.floor(Math.random()*1e5); e.ts = Date.now(); e.ok = false; hist.unshift(e); }
     hist = hist.slice(0, 80);
     escribir(K_HIST, hist);
@@ -589,12 +628,15 @@
       b.appendChild(ok);
 
       var rec = el("a", "btn btn-wa2 btn-sm"); rec.target = "_blank"; rec.rel = "noopener";
-      rec.innerHTML = WA_ICO; rec.appendChild(el("span", "", "Recordar"));
+      if(!h.mail) rec.innerHTML = WA_ICO;
+      rec.appendChild(el("span", "", "Recordar"));
       var accion = h.modo === "abrir" ? "la reapertura" : "el cierre";
       function armar(){
-        rec.href = urlWA(h.tel, saludo() + ", " + h.contacto + ".\n\nLe escribo para confirmar si quedó registrado " + accion +
+        var quien = h.mail ? h.mail.nombres : h.contacto;
+        var txt = saludo() + ", " + quien + ".\n\nLe escribo para confirmar si quedó registrado " + accion +
           " de mi agenda de consulta en SIME " + h.sede + ":\n\n" + h.lineas.map(function(l){ return "• " + l; }).join("\n") +
-          "\n\nMuchas gracias.\n\nDr. José Ignacio Chiriboga");
+          "\n\nMuchas gracias.\n\nDr. José Ignacio Chiriboga";
+        rec.href = h.mail ? urlCorreo(h.mail, "Confirmación pendiente - agenda de consulta SIME " + h.sede, txt) : urlWA(h.tel, txt);
       }
       armar(); rec.addEventListener("click", armar);
       b.appendChild(rec);
@@ -645,9 +687,11 @@
       d.appendChild(el("h3", "", "SIME " + sede));
       var ul = el("ul");
       SEDES[sede].forEach(function(c){
-        var li = el("li"); li.appendChild(el("span", "", c.n));
-        var a = el("a", "", telBonito(c.t)); a.href = "https://wa.me/" + c.t; a.target = "_blank"; a.rel = "noopener";
-        li.appendChild(a); ul.appendChild(li);
+        var li = el("li"); li.appendChild(el("span", "", (c.n || "Copia") + (c.cc ? " (en copia)" : "")));
+        var der = el("span"); der.style.textAlign = "right";
+        if(c.t){ var a = el("a", "", telBonito(c.t)); a.href = "https://wa.me/" + c.t; a.target = "_blank"; a.rel = "noopener"; der.appendChild(a); }
+        if(c.e){ var m = el("a", "", c.e); m.href = "mailto:" + c.e; m.style.display = "block"; der.appendChild(m); }
+        li.appendChild(der); ul.appendChild(li);
       });
       d.appendChild(ul);
     });
@@ -802,7 +846,8 @@
     $("guardar").textContent = cual === "clave" ? "Desbloquear" : "Guardar";
     if(cual === "clave"){
       $("setupT").textContent = "Desbloquea tus contactos";
-      $("setupL").textContent = "Los teléfonos de los coordinadores van cifrados dentro de esta página. Escribe tu clave una vez y quedan guardados en este dispositivo.";
+      $("setupL").textContent = desfasados ? "Hay una lista de contactos actualizada. Escribe tu clave para cargarla en este dispositivo."
+        : "Los teléfonos de los coordinadores van cifrados dentro de esta página. Escribe tu clave una vez y quedan guardados en este dispositivo.";
       $("setupH").textContent = "";
       $("clave").value = "";
       $("setup").style.display = ""; $("app").style.display = "none";
@@ -811,7 +856,7 @@
     if(cual === "contactos"){
       $("setupT").textContent = obligatorio ? "Carga tus contactos" : "Editar contactos";
       $("setupL").textContent = "Los teléfonos de los coordinadores no viajan en el código de esta página: se guardan solo en este navegador.";
-      $("setupH").innerHTML = "Una línea por persona: <strong>Nombre, teléfono</strong>. Las líneas que empiezan con <strong>#</strong> abren una sede. Tercer dato opcional para el saludo: <em>Ana Karina Contrera, 0987891497, Ana Karina</em>.";
+      $("setupH").innerHTML = "Una línea por persona: <strong>Nombre, teléfono</strong>. Las líneas que empiezan con <strong>#</strong> abren una sede. Puedes añadir su correo: <em>Nombre, 09XXXXXXXX, correo@sime.com.ec</em>, y una línea <strong>cc:</strong> con quien va en copia.";
       $("raw").placeholder = "# Sede\nNombre Apellido, 09XXXXXXXX\nOtro Nombre, 09XXXXXXXX";
       $("raw").value = obligatorio ? "" : serializarContactos();
     } else {
@@ -849,14 +894,14 @@
       descifrar($("clave").value.trim()).then(function(txt){
         var r = parsearContactos(txt);
         if(!r.total) throw new Error("vacío");
-        SEDES = r.sedes; escribir(K_CONT, SEDES); mostrarApp();
+        SEDES = r.sedes; escribir(K_CONT, SEDES); escribir(K_CVER, CONTACTOS_VERSION); mostrarApp();
       }).catch(function(){ fallo("Clave incorrecta. Revisa mayúsculas y guiones."); });
       return;
     }
     if(editor === "contactos"){
       var r = parsearContactos($("raw").value);
       if(!r.total) return fallo("No pude leer ningún contacto. Cada sede empieza con # y cada persona va como «Nombre, teléfono».");
-      SEDES = r.sedes; escribir(K_CONT, SEDES);
+      SEDES = r.sedes; escribir(K_CONT, SEDES); escribir(K_CVER, CONTACTOS_VERSION);
     } else {
       var h = parsearHorarios($("raw").value);
       if(!h.total) return fallo("No pude leer ningún bloque. Ejemplo: «Lunes: Cumbayá 08h00–10h00 | Portal desde las 15h00».");
@@ -890,9 +935,10 @@
   hist = leer(K_HIST) || []; if(!Array.isArray(hist)) hist = [];
   preferido = leer(K_PREF) || {};
 
-  var sc = leer(K_CONT);
-  if(sc && typeof sc === "object" && Object.keys(sc).length) SEDES = sc;
-  else if(CONTACTOS_INICIALES) SEDES = parsearContactos(CONTACTOS_INICIALES).sedes;
+  var sc = leer(K_CONT), alDia = (leer(K_CVER) || 1) >= CONTACTOS_VERSION, hayNuevos = !!(CONTACTOS_INICIALES || (CONTACTOS_CIFRADOS && window.crypto && crypto.subtle));
+  var desfasados = !!(sc && !alDia && hayNuevos);
+  if(sc && typeof sc === "object" && Object.keys(sc).length && !desfasados) SEDES = sc;
+  else if(CONTACTOS_INICIALES){ SEDES = parsearContactos(CONTACTOS_INICIALES).sedes; escribir(K_CONT, SEDES); escribir(K_CVER, CONTACTOS_VERSION); }
 
   $("d1").value = iso(hoy0());
   pintarMotivos();
